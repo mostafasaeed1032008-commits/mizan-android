@@ -123,10 +123,10 @@ fun MizanApp(
     var alertOnLimit by remember { mutableStateOf(settings.alertOnLimit) }
     var alertOnTamper by remember { mutableStateOf(settings.alertOnTamper) }
     var alertOnProtectionLoss by remember { mutableStateOf(settings.alertOnProtectionLoss) }
-    var sendNightlyReportToFriend by remember { mutableStateOf(settings.sendNightlyReportToFriend) }
     var reportHour by remember { mutableIntStateOf(settings.nightlyReportHour) }
     var reportMinute by remember { mutableIntStateOf(settings.nightlyReportMinute) }
     var friendVerified by remember { mutableStateOf(settings.telegramVerified) }
+    var reportVerified by remember { mutableStateOf(settings.reportTelegramVerified) }
     var ownerName by remember { mutableStateOf(settings.ownerName) }
     var friendName by remember { mutableStateOf(settings.friendName) }
 
@@ -238,18 +238,15 @@ fun MizanApp(
         var limit = alertOnLimit
         var tamper = alertOnTamper
         var protectionLoss = alertOnProtectionLoss
-        var nightly = sendNightlyReportToFriend
         when (overrideName) {
             "alertOnLimit" -> limit = overrideValue ?: limit
             "alertOnTamper" -> tamper = overrideValue ?: tamper
             "alertOnProtectionLoss" -> protectionLoss = overrideValue ?: protectionLoss
-            "sendNightlyReportToFriend" -> nightly = overrideValue ?: nightly
         }
         return JSONObject()
             .put("alertOnLimit", limit)
             .put("alertOnTamper", tamper)
             .put("alertOnProtectionLoss", protectionLoss)
-            .put("sendNightlyReportToFriend", nightly)
     }
 
     fun applyAlertPayload(payload: JSONObject) {
@@ -257,12 +254,9 @@ fun MizanApp(
         settings.alertOnTamper = payload.optBoolean("alertOnTamper", settings.alertOnTamper)
         settings.alertOnProtectionLoss =
             payload.optBoolean("alertOnProtectionLoss", settings.alertOnProtectionLoss)
-        settings.sendNightlyReportToFriend =
-            payload.optBoolean("sendNightlyReportToFriend", settings.sendNightlyReportToFriend)
         alertOnLimit = settings.alertOnLimit
         alertOnTamper = settings.alertOnTamper
         alertOnProtectionLoss = settings.alertOnProtectionLoss
-        sendNightlyReportToFriend = settings.sendNightlyReportToFriend
     }
 
     fun setAlertToggle(name: String, old: Boolean, new: Boolean, label: String) {
@@ -400,8 +394,11 @@ fun MizanApp(
     }
 
     fun sendManualReport() {
-        if (!settings.telegramVerified) {
-            showMessage("أثبت صديق المحاسبة عبر Telegram أولاً.")
+        if (!settings.reportTelegramVerified ||
+            settings.reportBotToken.isBlank() ||
+            settings.reportChatId.isBlank()
+        ) {
+            showMessage("اربط بوت التقارير الخاص بك أولاً من الإعدادات.")
             return
         }
         scope.launch {
@@ -409,6 +406,37 @@ fun MizanApp(
                 DailyReportSender.enqueue(context, LocalDate.now(), manual = true)
             }
             showMessage(if (sent) "تمت إضافة التقرير إلى طابور الإرسال." else "تعذر إرسال التقرير.")
+        }
+    }
+
+    fun testReportTelegram(botToken: String, chatId: String) {
+        val token = botToken.trim()
+        val id = chatId.trim()
+        if (token.isBlank() || id.isBlank()) {
+            showMessage("أدخل Bot Token وChat ID لبوت التقارير.")
+            return
+        }
+        settings.reportBotToken = token
+        settings.reportChatId = id
+        settings.reportTelegramVerified = false
+        reportVerified = false
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                TelegramClient().testDestination(
+                    token,
+                    id,
+                    "✅ ميزان: تم إعداد وجهة التقارير الخاصة بك."
+                )
+            }
+            result.fold(
+                { username ->
+                    settings.reportTelegramVerified = true
+                    reportVerified = true
+                    OutboxWorker.schedule(context)
+                    showMessage("تم التحقق من بوت التقارير الخاص باستخدام $username.")
+                },
+                { showMessage(it.message ?: "تعذر إرسال اختبار بوت التقارير.") }
+            )
         }
     }
 
@@ -427,7 +455,7 @@ fun MizanApp(
         friendVerified = false
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                TelegramClient().testDestination(token, id, "✅ ميزان: أنت صديق المحاسبة. ستصلك التنبيهات والتقارير.")
+                TelegramClient().testDestination(token, id, "✅ ميزان: أنت صديق المحاسبة. ستصلك تنبيهات المحاسبة ورموز OTP.")
             }
             result.fold(
                 { username ->
@@ -557,25 +585,23 @@ fun MizanApp(
                     alertOnLimit = alertOnLimit,
                     alertOnTamper = alertOnTamper,
                     alertOnProtectionLoss = alertOnProtectionLoss,
-                    sendNightlyReportToFriend = sendNightlyReportToFriend,
                     reportHour = reportHour,
                     reportMinute = reportMinute,
                     ownerName = ownerName,
                     friendName = friendName,
                     friendVerified = friendVerified,
+                    reportVerified = reportVerified,
                     onLimitChange = ::saveGlobalLimit,
                     onAlertOnLimitChange = { setAlertToggle("alertOnLimit", alertOnLimit, it, "تنبيهات الحد") },
                     onAlertOnTamperChange = { setAlertToggle("alertOnTamper", alertOnTamper, it, "تنبيهات العبث") },
                     onAlertOnProtectionLossChange = {
                         setAlertToggle("alertOnProtectionLoss", alertOnProtectionLoss, it, "تنبيه انقطاع الحماية")
                     },
-                    onSendNightlyReportToFriendChange = {
-                        setAlertToggle("sendNightlyReportToFriend", sendNightlyReportToFriend, it, "تقرير الصديق اليومي")
-                    },
                     onReportTime = ::saveReportTime,
                     onOwnerNameChange = { ownerName = it; settings.ownerName = it },
                     onFriendNameChange = { friendName = it; settings.friendName = it },
                     onTestFriend = { token, chat -> testFriendTelegram(token, chat, friendName) },
+                    onTestReport = ::testReportTelegram,
                     onUsageAccess = onUsageAccess,
                     onAccessibility = onAccessibility,
                     onOverlay = onOverlay,

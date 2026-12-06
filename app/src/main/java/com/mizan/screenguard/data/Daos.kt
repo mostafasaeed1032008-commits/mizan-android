@@ -218,4 +218,65 @@ interface MizanDao {
 
     @Query("SELECT * FROM app_rules WHERE packageName = :packageName LIMIT 1")
     suspend fun getRule(packageName: String): AppRuleEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSyncOp(op: SyncOpEntity): Long
+
+    @Query("SELECT * FROM sync_ops WHERE synced = 0 ORDER BY clientUpdatedAt LIMIT :limit")
+    suspend fun pendingSyncOps(limit: Int): List<SyncOpEntity>
+
+    @Query("UPDATE sync_ops SET synced = 1 WHERE opId = :opId")
+    suspend fun markSyncOpSynced(opId: String)
+
+    @Query("UPDATE sync_ops SET attemptCount = attemptCount + 1 WHERE opId = :opId")
+    suspend fun incrementSyncAttempt(opId: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAppliedOp(op: AppliedOpEntity): Long
+
+    @Query("SELECT opId FROM applied_ops WHERE opId = :opId LIMIT 1")
+    suspend fun appliedOp(opId: String): String?
+
+    @Query("SELECT * FROM sync_cursors WHERE deviceId = :deviceId LIMIT 1")
+    suspend fun syncCursor(deviceId: String): SyncCursorEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveSyncCursor(cursor: SyncCursorEntity)
+
+    @Query("SELECT * FROM local_schedule_app_scope WHERE scheduleBlockId = :scheduleBlockId")
+    suspend fun localAppScope(scheduleBlockId: String): List<LocalScheduleAppScopeEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveLocalAppScope(item: LocalScheduleAppScopeEntity)
+
+    @Query(
+        "SELECT DISTINCT dateKey FROM daily_usage " +
+            "WHERE dateKey > :afterDate AND dateKey < :beforeDate ORDER BY dateKey"
+    )
+    suspend fun completedUsageDates(afterDate: String, beforeDate: String): List<String>
+
+    @Query(
+        "SELECT COALESCE(r.category, 'NEUTRAL') AS category, " +
+            "SUM(u.foregroundSeconds) AS totalSeconds FROM daily_usage u " +
+            "LEFT JOIN app_rules r ON r.packageName = u.packageName " +
+            "WHERE u.dateKey = :date GROUP BY COALESCE(r.category, 'NEUTRAL')"
+    )
+    suspend fun usageCategoryTotals(date: String): List<DailyCategoryTotal>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUsageSyncSummary(summary: UsageSyncOutboxEntity): Long
+
+    @Query("SELECT * FROM usage_sync_outbox WHERE synced = 0 ORDER BY localDate, category LIMIT :limit")
+    suspend fun pendingUsageSyncSummaries(limit: Int): List<UsageSyncOutboxEntity>
+
+    @Query("UPDATE usage_sync_outbox SET synced = 1 WHERE eventId = :eventId")
+    suspend fun markUsageSyncSummarySynced(eventId: String)
+
+    @Query("DELETE FROM usage_sync_outbox WHERE synced = 0")
+    suspend fun deletePendingUsageSyncSummaries()
 }
+
+data class DailyCategoryTotal(
+    val category: String,
+    val totalSeconds: Long
+)

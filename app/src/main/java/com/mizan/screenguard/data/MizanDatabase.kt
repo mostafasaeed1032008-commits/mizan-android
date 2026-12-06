@@ -19,9 +19,12 @@ class MizanConverters {
         AppRuleEntity::class, DailyUsageEntity::class, OutboxEntity::class,
         FocusScheduleEntity::class, AppSessionStateEntity::class,
         PendingRuleChangeEntity::class, OtpRequestEntity::class,
-        DailyStatsEntity::class, NightlyReportEntity::class
+        DailyStatsEntity::class, NightlyReportEntity::class,
+        SyncOpEntity::class, AppliedOpEntity::class,
+        SyncCursorEntity::class, LocalScheduleAppScopeEntity::class,
+        UsageSyncOutboxEntity::class
     ],
-    version = 4,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(MizanConverters::class)
@@ -32,7 +35,10 @@ abstract class MizanDatabase : RoomDatabase() {
         @Volatile private var instance: MizanDatabase? = null
         fun get(context: Context): MizanDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context, MizanDatabase::class.java, "mizan.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+                    MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7
+                )
                 .build().also { instance = it }
         }
 
@@ -93,6 +99,71 @@ abstract class MizanDatabase : RoomDatabase() {
                 db.execSQL(
                     "UPDATE outbox SET destination = 'PRIVATE_REPORTS' " +
                         "WHERE eventType = 'NIGHTLY_REPORT' OR relatedReportDate IS NOT NULL"
+                )
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE outbox SET sent = 1 " +
+                        "WHERE sent = 0 AND eventType = 'REPORT_COPY' AND EXISTS (" +
+                        "SELECT 1 FROM outbox report WHERE report.sent = 0 " +
+                        "AND (report.eventType IN ('NIGHTLY_REPORT', 'MANUAL_REPORT') " +
+                        "OR report.relatedReportDate IS NOT NULL) " +
+                        "AND report.message = outbox.message)"
+                )
+                db.execSQL(
+                    "UPDATE outbox SET sent = 1 " +
+                        "WHERE sent = 0 AND (eventType IN ('NIGHTLY_REPORT', 'MANUAL_REPORT') " +
+                        "OR relatedReportDate IS NOT NULL) AND EXISTS (" +
+                        "SELECT 1 FROM outbox copy WHERE copy.sent = 1 " +
+                        "AND copy.eventType = 'REPORT_COPY' AND copy.message = outbox.message)"
+                )
+                db.execSQL(
+                    "UPDATE outbox SET destination = 'PRIVATE_REPORTS' " +
+                        "WHERE eventType IN ('NIGHTLY_REPORT', 'MANUAL_REPORT', 'REPORT_COPY') " +
+                        "OR relatedReportDate IS NOT NULL"
+                )
+            }
+        }
+
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS sync_ops (" +
+                        "opId TEXT NOT NULL, entity TEXT NOT NULL, entityId TEXT NOT NULL, " +
+                        "opType TEXT NOT NULL, payloadJson TEXT NOT NULL, origin TEXT NOT NULL, " +
+                        "deviceId TEXT NOT NULL, revision INTEGER NOT NULL, " +
+                        "clientUpdatedAt INTEGER NOT NULL, deletedAt INTEGER, " +
+                        "synced INTEGER NOT NULL, attemptCount INTEGER NOT NULL, " +
+                        "PRIMARY KEY(opId))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS applied_ops (" +
+                        "opId TEXT NOT NULL, appliedAt INTEGER NOT NULL, PRIMARY KEY(opId))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS sync_cursors (" +
+                        "deviceId TEXT NOT NULL, lastServerSeq INTEGER NOT NULL, " +
+                        "updatedAt INTEGER NOT NULL, PRIMARY KEY(deviceId))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS local_schedule_app_scope (" +
+                        "scheduleBlockId TEXT NOT NULL, packageName TEXT NOT NULL, " +
+                        "isAllowed INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "PRIMARY KEY(scheduleBlockId, packageName))"
+                )
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS usage_sync_outbox (" +
+                        "eventId TEXT NOT NULL, localDate TEXT NOT NULL, timezone TEXT NOT NULL, " +
+                        "category TEXT NOT NULL, minutes INTEGER NOT NULL, synced INTEGER NOT NULL, " +
+                        "PRIMARY KEY(eventId))"
                 )
             }
         }

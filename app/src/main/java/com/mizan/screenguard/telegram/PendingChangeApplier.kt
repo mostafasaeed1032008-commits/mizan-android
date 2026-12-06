@@ -59,8 +59,6 @@ object PendingChangeApplier {
                 settings.alertOnTamper = payload.optBoolean("alertOnTamper", settings.alertOnTamper)
                 settings.alertOnProtectionLoss =
                     payload.optBoolean("alertOnProtectionLoss", settings.alertOnProtectionLoss)
-                settings.sendNightlyReportToFriend =
-                    payload.optBoolean("sendNightlyReportToFriend", settings.sendNightlyReportToFriend)
             }
             "TELEGRAM_CREDENTIALS" -> {
                 val settings = Settings(context)

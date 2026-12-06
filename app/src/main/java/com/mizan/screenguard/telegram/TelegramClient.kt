@@ -57,6 +57,28 @@ object TelegramRouting {
         TelegramDestination.entries.firstOrNull { it.databaseKey == databaseKey }
             ?: throw IllegalArgumentException("Unknown Telegram destination")
 
+    fun destinationForMessage(
+        databaseKey: String,
+        eventType: String,
+        relatedReportDate: String?
+    ): TelegramDestination =
+        if (eventType in REPORT_EVENT_TYPES || relatedReportDate != null) {
+            TelegramDestination.PRIVATE_REPORTS
+        } else {
+            destination(databaseKey)
+        }
+
+    fun nightlyReportDestination(
+        isVerified: Boolean,
+        reportToken: String,
+        reportChatId: String
+    ): TelegramDestination? =
+        if (isVerified && reportToken.isNotBlank() && reportChatId.isNotBlank()) {
+            TelegramDestination.PRIVATE_REPORTS
+        } else {
+            null
+        }
+
     fun credentials(
         destination: TelegramDestination,
         friendToken: String,
@@ -67,6 +89,8 @@ object TelegramRouting {
         TelegramDestination.FRIENDS -> TelegramCredentials(friendToken, friendChatId)
         TelegramDestination.PRIVATE_REPORTS -> TelegramCredentials(reportToken, reportChatId)
     }
+
+    private val REPORT_EVENT_TYPES = setOf("NIGHTLY_REPORT", "MANUAL_REPORT", "REPORT_COPY")
 }
 
 internal object TelegramFailureMapper {

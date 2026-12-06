@@ -24,7 +24,11 @@ class OutboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             var retryNeeded = false
             for (message in dao.pendingMessages()) {
                 try {
-                    val destination = TelegramRouting.destination(message.destination)
+                    val destination = TelegramRouting.destinationForMessage(
+                        databaseKey = message.destination,
+                        eventType = message.eventType,
+                        relatedReportDate = message.relatedReportDate
+                    )
                     val credentials = TelegramRouting.credentials(
                         destination = destination,
                         friendToken = settings.botToken,

@@ -49,10 +49,6 @@ class Settings(context: Context) {
         get() = prefs.getInt("daily_distracting_limit", 60).coerceIn(0, 720)
         set(value) { prefs.edit().putInt("daily_distracting_limit", value.coerceIn(0, 720)).apply() }
 
-    var sendNightlyReportToFriend: Boolean
-        get() = prefs.getBoolean("send_nightly_to_friend", true)
-        set(value) { prefs.edit().putBoolean("send_nightly_to_friend", value).apply() }
-
     var alertOnLimit: Boolean
         get() = prefs.getBoolean("alert_on_limit", true)
         set(value) { prefs.edit().putBoolean("alert_on_limit", value).apply() }

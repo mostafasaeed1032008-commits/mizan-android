@@ -53,21 +53,21 @@ fun SettingsScreen(
     alertOnLimit: Boolean,
     alertOnTamper: Boolean,
     alertOnProtectionLoss: Boolean,
-    sendNightlyReportToFriend: Boolean,
     reportHour: Int,
     reportMinute: Int,
     ownerName: String,
     friendName: String,
     friendVerified: Boolean,
+    reportVerified: Boolean,
     onLimitChange: (Int) -> Unit,
     onAlertOnLimitChange: (Boolean) -> Unit,
     onAlertOnTamperChange: (Boolean) -> Unit,
     onAlertOnProtectionLossChange: (Boolean) -> Unit,
-    onSendNightlyReportToFriendChange: (Boolean) -> Unit,
     onReportTime: (Int, Int) -> Unit,
     onOwnerNameChange: (String) -> Unit,
     onFriendNameChange: (String) -> Unit,
     onTestFriend: (String, String) -> Unit,
+    onTestReport: (String, String) -> Unit,
     onUsageAccess: () -> Unit,
     onAccessibility: () -> Unit,
     onOverlay: () -> Unit,
@@ -82,6 +82,9 @@ fun SettingsScreen(
     var tokenVisible by remember { mutableStateOf(false) }
     var botToken by remember { mutableStateOf(settings.botToken) }
     var chatId by remember { mutableStateOf(settings.chatId) }
+    var reportTokenVisible by remember { mutableStateOf(false) }
+    var reportBotToken by remember { mutableStateOf(settings.reportBotToken) }
+    var reportChatId by remember { mutableStateOf(settings.reportChatId) }
 
     Column(
         Modifier
@@ -196,7 +199,7 @@ fun SettingsScreen(
                     enabled = !armed,
                     colors = ButtonDefaults.buttonColors(containerColor = MizanEmerald),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("حفظ واختبار رسالة للصديق") }
+                ) {                 Text("حفظ واختبار تنبيه الصديق") }
                 if (armed) {
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -211,12 +214,61 @@ fun SettingsScreen(
         Spacer(Modifier.height(12.dp))
         MizanCard(containerColor = MizanCard) {
             Column(Modifier.fillMaxWidth()) {
+                SectionHeader(title = "بوت التقارير الخاص", emoji = "🔒")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "التقرير اليومي يُرسل إلى هذه الوجهة فقط، ولا يُرسل إلى بوت صديق المحاسبة.",
+                    color = MizanMuted,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (reportVerified) "تم التحقق من بوت التقارير الخاص" else "لم يتم التحقق من بوت التقارير الخاص",
+                    color = if (reportVerified) MizanEmerald else MizanGold,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = reportBotToken,
+                    onValueChange = { reportBotToken = it },
+                    label = { Text("Bot Token التقارير") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = if (reportTokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { reportTokenVisible = !reportTokenVisible }) {
+                            Icon(
+                                imageVector = if (reportTokenVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (reportTokenVisible) "إخفاء الرمز" else "إظهار الرمز"
+                            )
+                        }
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = reportChatId,
+                    onValueChange = { reportChatId = it },
+                    label = { Text("Chat ID الخاص بك") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { onTestReport(reportBotToken.trim(), reportChatId.trim()) },
+                    colors = ButtonDefaults.buttonColors(containerColor = MizanEmerald),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("حفظ واختبار بوت التقارير") }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        MizanCard(containerColor = MizanCard) {
+            Column(Modifier.fillMaxWidth()) {
                 SectionHeader(title = "التنبيهات والتقارير", emoji = "🔔")
                 Spacer(Modifier.height(8.dp))
                 ToggleRow("تنبيه 80% ونفاد الرصيد", "يرسل للصديق عند اقتراب الحد وعند القفل.", alertOnLimit, onAlertOnLimitChange)
                 ToggleRow("تنبيهات العبث", "محاولات فتح إعدادات الحماية أو إزالة التطبيق.", alertOnTamper, onAlertOnTamperChange)
                 ToggleRow("تنبيه انقطاع الحماية", "فقدان صلاحية أو توقف خدمة المراقبة.", alertOnProtectionLoss, onAlertOnProtectionLossChange)
-                ToggleRow("تقرير الصديق اليومي", "ملخص كامل للوقت، الرصيد، والمحاولات.", sendNightlyReportToFriend, onSendNightlyReportToFriendChange)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

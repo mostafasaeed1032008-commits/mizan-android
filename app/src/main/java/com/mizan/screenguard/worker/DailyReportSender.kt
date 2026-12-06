@@ -9,6 +9,7 @@ import com.mizan.screenguard.data.Settings
 import com.mizan.screenguard.telegram.NightlyReportFormatter
 import com.mizan.screenguard.telegram.ReportApp
 import com.mizan.screenguard.telegram.TelegramDestination
+import com.mizan.screenguard.telegram.TelegramRouting
 import java.time.LocalDate
 
 object DailyReportSender {
@@ -18,6 +19,11 @@ object DailyReportSender {
         val settings = Settings(context)
         val dateKey = date.toString()
         if (!manual && dao.nightlyReport(dateKey) != null) return false
+        val destination = TelegramRouting.nightlyReportDestination(
+            isVerified = settings.reportTelegramVerified,
+            reportToken = settings.reportBotToken,
+            reportChatId = settings.reportChatId
+        ) ?: return false
 
         val rows = dao.reportUsage(dateKey)
         if (!manual && rows.isEmpty()) return false
@@ -55,36 +61,22 @@ object DailyReportSender {
             protectionActive = settings.armed
         )
 
-        val primaryDestination = when {
-            settings.sendNightlyReportToFriend && settings.telegramVerified -> TelegramDestination.FRIENDS
-            settings.reportTelegramVerified -> TelegramDestination.PRIVATE_REPORTS
-            else -> TelegramDestination.FRIENDS
-        }
         val queued = if (manual) {
             dao.enqueue(
                 OutboxEntity(
                     message = text,
                     eventType = "MANUAL_REPORT",
-                    destination = primaryDestination.databaseKey
+                    destination = destination.databaseKey
                 )
             )
             true
         } else {
             dao.enqueueNightlyReport(
                 NightlyReportEntity(dateKey),
-                OutboxEntity(message = text, destination = primaryDestination.databaseKey)
+                OutboxEntity(message = text, destination = destination.databaseKey)
             ) != null
         }
 
-        if (queued && primaryDestination == TelegramDestination.FRIENDS && settings.reportTelegramVerified) {
-            dao.enqueue(
-                OutboxEntity(
-                    message = text,
-                    eventType = "REPORT_COPY",
-                    destination = TelegramDestination.PRIVATE_REPORTS.databaseKey
-                )
-            )
-        }
         if (queued) OutboxWorker.schedule(context)
         return queued
     }

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">ميزان</string>
+    <string name="monitor_channel">مراقبة وقت الشاشة</string>
+    <string name="monitor_notification">ميزان يعمل لمتابعة وقت الشاشة</string>
+    <string name="accessibility_description">حماية إعدادات ميزان ورصد التطبيقات المفتوحة عند تفعيل الحماية</string>
+    <string name="pill_initial">⏱ 00:00</string>
+    <string name="pill_time">⏱ %1$s  |  اليوم %2$s</string>
+</resources>

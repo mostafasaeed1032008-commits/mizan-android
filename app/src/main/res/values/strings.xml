@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">ميزان</string>
+    <string name="monitor_channel">مراقبة وقت الشاشة</string>
+    <string name="monitor_channel_description">إشعار دائم يعرض رصيد التطبيقات المشتّتة</string>
+    <string name="monitor_notification">ميزان يعمل لمتابعة وقت الشاشة</string>
+    <string name="alerts_channel">تنبيهات المحاسبة</string>
+    <string name="alerts_channel_description">تنبيهات 80%، نفاد الرصيد، العبث، انقطاع الحماية، والتقارير</string>
+    <string name="accessibility_description">حماية إعدادات ميزان ورصد التطبيقات المفتوحة وعرض شاشة القفل عند تفعيل الحماية</string>
+    <string name="pill_initial">⏱ 00:00</string>
+    <string name="pill_time">⏱ %1$s  |  اليوم %2$s</string>
+</resources>

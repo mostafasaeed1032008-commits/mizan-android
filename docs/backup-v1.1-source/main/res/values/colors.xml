@@ -1,0 +1,8 @@
+<resources>
+    <color name="mizan_canvas">#0B0F17</color>
+    <color name="mizan_surface">#111827</color>
+    <color name="mizan_elevated">#162032</color>
+    <color name="mizan_emerald">#10B981</color>
+    <color name="mizan_gold">#F59E0B</color>
+    <color name="mizan_red">#EF4444</color>
+</resources>
